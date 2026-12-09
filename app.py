@@ -1,325 +1,1291 @@
-"""
-Discrete Mathematics Final Project: Graph Matrix + Java Route Finder
-Jalankan:  streamlit run app.py
-"""
-import heapq
-import math
-import os
-import random
-from datetime import date, datetime, timedelta
-
-import folium
-import matplotlib.pyplot as plt
-import pandas as pd
-import requests
 import streamlit as st
+import networkx as nx
+import folium
+import requests
+import math
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
 from streamlit_folium import st_folium
 
-# ======================= GANTI BAGIAN INI =======================
-JUDUL = "DISCRETE MATHEMATICS FINAL PROJECT"
-SUBJUDUL = "Advanced Graph Analysis Platform"
-NAMA_PROYEK = "Graph Matrix Pro"
-# foto: taruh gambar di folder "foto" di GitHub, tulis namanya di sini (boleh kosong).
-TIM = [
-    {"nama": "Muh Fauzi Fathurrahim hubu", "nim": "021202600015", "peran": "Ketua / Algoritma rute", "foto": "anggota1.jpg"},
-    {"nama": "Jacqualin naftaly belicia", "nim": "021202600023", "peran": "Data graf dan peta", "foto": "anggota2.jpg"},
-    {"nama": "fidela magda noreen", "nim": "021202600112", "peran": "Tampilan aplikasi", "foto": "anggota3.jpg"},
-]
-# ================================================================
 
-st.set_page_config(page_title=NAMA_PROYEK, page_icon="🌐", layout="wide")
-st.markdown(
-    """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap');
-html, body, [class*="css"], .stApp { font-family: 'Montserrat', sans-serif; }
-.stApp { background: #faf3e0; }
-.stApp h1, .stApp h2, .stApp h3, .stApp p, .stApp label, .stApp li, .stApp span { color: #1f1e1c; }
-[data-testid="stSidebar"] { background: #1f1e1c; }
-[data-testid="stSidebar"] * { color: #ffffff; }
-.stButton > button, .stDownloadButton > button {
-  background: linear-gradient(90deg, #ff6b1a, #ff8c42); color: #fff !important; border: 0; border-radius: 14px;
-  font-weight: 600; text-transform: uppercase; padding: .8rem 1rem; width: 100%; }
-.stButton > button:hover { filter: brightness(1.08); }
-[data-testid="stVerticalBlockBorderWrapper"] { background: #fff; border-radius: 22px; box-shadow: 0 6px 20px rgba(0,0,0,.07); border: 0; }
-div[data-baseweb="select"] > div, .stTimeInput input, .stNumberInput input { background: #fff !important; border: 2px solid #fbe3b8 !important; border-radius: 14px !important; }
-.banner { background: linear-gradient(90deg, #ff6b1a, #ff8c42); border-radius: 26px; padding: 2rem 2.2rem; box-shadow: 0 10px 30px rgba(255,107,26,.3); margin-bottom: 1.5rem; }
-.banner h1 { color: #fff !important; margin: 0; font-weight: 800; font-size: 2rem; } .banner p { color: #fff !important; margin: .3rem 0 0; }
-.bar { height: 4px; background: #ff6b1a; border-radius: 4px; margin-bottom: 1rem; }
-.sec { font-weight: 800; text-transform: uppercase; font-size: 1.6rem; margin: .2rem 0 .8rem; }
-.side-title { text-align: center; font-weight: 800; font-size: 1.25rem; line-height: 1.3; margin: 1.5rem 0 .4rem; color: #ff8c42 !important; }
-.side-sub { text-align: center; opacity: .75; margin-bottom: 1.5rem; }
-.card { background: #fff; border-radius: 20px; padding: 1rem; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.08); }
-.avatar { width: 100%; aspect-ratio: 1/1; border-radius: 16px; background: linear-gradient(135deg,#ff6b1a,#ff8c42); display: flex; align-items: center; justify-content: center; color: #fff !important; font-size: 3rem; font-weight: 800; }
-.card h3 { margin: .8rem 0 .1rem; font-size: 1.1rem; } .card p { margin: 0; opacity: .75; font-size: .9rem; }
-</style>
-""",
-    unsafe_allow_html=True,
+# ==========================================
+# 1. PAGE CONFIGURATION
+# ==========================================
+
+st.set_page_config(
+    page_title="Java Route | Graph Theory",
+    page_icon="🌏",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
 
-def sec(teks):
-    st.markdown(f'<div class="sec">{teks}</div>', unsafe_allow_html=True)
+# ==========================================
+# 2. COLORS AND FONTS
+# ==========================================
+
+NAVY = "#142B45"
+TEAL = "#168C8C"
+SKY = "#8ECAE6"
+BEIGE = "#F5F0E6"
+WHITE = "#FFFFFF"
+
+# Colors for the dark network graph (like the GraphLab screenshot)
+GRAPH_BG = "#FFFFFF"
+GRAPH_EDGE = "#B0B7C3"
+GRAPH_NODE = "#8B0000"
+GRAPH_PATH = "#FFC300"
 
 
-def header(judul, deskripsi):
-    st.markdown(f'<div class="bar"></div><h1 style="font-weight:800">{judul}</h1><p>{deskripsi}</p>', unsafe_allow_html=True)
+# ==========================================
+# 3. CUSTOM CSS
+# ==========================================
+
+st.markdown("""
+<style>
+
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+}
+
+h1, h2, h3 {
+    font-family: 'Playfair Display', serif !important;
+    color: #142B45;
+}
+
+.stApp {
+    background-color: #F5F0E6;
+}
+
+section[data-testid="stSidebar"] {
+    background-color: #142B45;
+}
+
+section[data-testid="stSidebar"] * {
+    color: white;
+}
+
+.stButton > button {
+    background-color: #168C8C;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 22px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 600;
+}
+
+.stButton > button:hover {
+    background-color: #116F70;
+    color: white;
+    border: none;
+}
+
+.hero {
+    background: linear-gradient(120deg, #142B45, #116F80);
+    padding: 45px;
+    border-radius: 22px;
+    color: white;
+    margin-bottom: 25px;
+}
+
+.hero h1 {
+    color: white !important;
+    font-size: 43px;
+    line-height: 1.2;
+}
+
+.hero p {
+    color: #E5F3F5;
+    font-size: 16px;
+}
+
+.section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 29px;
+    color: #142B45;
+    margin-top: 25px;
+    margin-bottom: 15px;
+}
+
+.info-card {
+    background: white;
+    padding: 23px;
+    border-radius: 17px;
+    border: 1px solid #E4DED3;
+    min-height: 125px;
+}
+
+.info-card h3 {
+    font-size: 17px;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    color: #526477;
+    margin-bottom: 8px;
+}
+
+.info-card h2 {
+    font-family: 'Playfair Display', serif !important;
+    color: #142B45;
+    font-size: 30px;
+    margin: 0;
+}
+
+.route-box {
+    background: white;
+    border-left: 6px solid #168C8C;
+    padding: 16px 20px;
+    border-radius: 12px;
+    font-size: 16px;
+    color: #142B45;
+    margin-bottom: 15px;
+}
+
+.small-text {
+    color: #68798A;
+    font-size: 13px;
+}
+
+.footer {
+    text-align: center;
+    color: #788696;
+    padding: 30px;
+    font-size: 12px;
+}
+
+</style>
+""", unsafe_allow_html=True)
 
 
-# =========================== GRAPH MATRIX ===========================
-def acak(n, m):
-    pasangan = [(i, j) for i in range(n) for j in range(i + 1, n)]
-    M = [[0] * n for _ in range(n)]
-    for i, j in random.sample(pasangan, min(m, len(pasangan))):
-        M[i][j] = M[j][i] = random.randint(1, 20)
-    return M
+# ==========================================
+# 4. JAVA CITIES AND COORDINATES
+# ==========================================
+
+cities = {
+    "Jakarta": (-6.2088, 106.8456),
+    "Bogor": (-6.5971, 106.8060),
+    "Bandung": (-6.9175, 107.6191),
+    "Cirebon": (-6.7320, 108.5523),
+    "Semarang": (-6.9667, 110.4167),
+    "Yogyakarta": (-7.7956, 110.3695),
+    "Surakarta": (-7.5755, 110.8243),
+    "Madiun": (-7.6298, 111.5239),
+    "Surabaya": (-7.2575, 112.7521),
+    "Malang": (-7.9666, 112.6326),
+    "Jember": (-8.1724, 113.7000),
+    "Banyuwangi": (-8.2191, 114.3691),
+    "Tegal": (-6.8694, 109.1402),
+    "Pekalongan": (-6.8898, 109.6753),
+    "Purwokerto": (-7.4243, 109.2396),
+    "Kebumen": (-7.6681, 109.6522),
+    "Magelang": (-7.4797, 110.2177),
+    "Kediri": (-7.8480, 112.0178),
+    "Pasuruan": (-7.6453, 112.9075),
+    "Probolinggo": (-7.7543, 113.2159)
+}
 
 
-def dijkstra(M, s, t):
-    n = len(M)
-    dist, prev = [math.inf] * n, [None] * n
-    dist[s] = 0
-    pq = [(0, s)]
-    while pq:
-        d, u = heapq.heappop(pq)
-        if d > dist[u]:
-            continue
-        for v in range(n):
-            if M[u][v] > 0 and d + M[u][v] < dist[v]:
-                dist[v], prev[v] = d + M[u][v], u
-                heapq.heappush(pq, (d + M[u][v], v))
-    if dist[t] == math.inf:
-        return None, None
-    path, u = [], t
-    while u is not None:
-        path.append(u)
-        u = prev[u]
-    return path[::-1], dist[t]
+# ==========================================
+# 5. GRAPH EDGES (WEIGHTED, APPROX. ROAD KM)
+# ==========================================
+# Each edge = a direct road connection between two neighbouring cities.
+# The weight is an approximate road distance in kilometres.
+# You can edit these numbers if your group has more accurate data.
+
+edges = [
+    ("Jakarta", "Bogor", 60),
+    ("Jakarta", "Bandung", 150),
+    ("Jakarta", "Cirebon", 220),
+    ("Bogor", "Bandung", 125),
+    ("Bandung", "Cirebon", 130),
+    ("Bandung", "Purwokerto", 250),
+    ("Cirebon", "Tegal", 75),
+    ("Tegal", "Pekalongan", 65),
+    ("Tegal", "Purwokerto", 90),
+    ("Pekalongan", "Semarang", 100),
+    ("Purwokerto", "Kebumen", 75),
+    ("Kebumen", "Yogyakarta", 100),
+    ("Semarang", "Magelang", 75),
+    ("Magelang", "Yogyakarta", 45),
+    ("Semarang", "Surakarta", 100),
+    ("Semarang", "Surabaya", 350),
+    ("Yogyakarta", "Surakarta", 65),
+    ("Surakarta", "Madiun", 115),
+    ("Madiun", "Kediri", 100),
+    ("Madiun", "Surabaya", 170),
+    ("Kediri", "Malang", 100),
+    ("Kediri", "Surabaya", 125),
+    ("Surabaya", "Malang", 90),
+    ("Surabaya", "Pasuruan", 60),
+    ("Malang", "Pasuruan", 55),
+    ("Malang", "Jember", 180),
+    ("Pasuruan", "Probolinggo", 40),
+    ("Probolinggo", "Jember", 100),
+    ("Probolinggo", "Banyuwangi", 200),
+    ("Jember", "Banyuwangi", 100),
+]
+
+# Average speeds (km/h) used to ESTIMATE travel time from graph distance
+average_speed = {
+    "Private Car": 60,
+    "Motorcycle": 50,
+    "Intercity Bus": 45,
+    "Train": 70,
+}
 
 
-def gambar_graf(M, path=None):
-    n = len(M)
-    pos = [(math.cos(2 * math.pi * i / n - math.pi / 2), math.sin(2 * math.pi * i / n - math.pi / 2)) for i in range(n)]
-    on = set(zip(path or [], (path or [])[1:])) | set(zip((path or [])[1:], path or []))
-    fig, ax = plt.subplots(figsize=(5.6, 5.2))
-    for i in range(n):
-        for j in range(i + 1, n):
-            if M[i][j] > 0:
-                hit = (i, j) in on
-                ax.plot([pos[i][0], pos[j][0]], [pos[i][1], pos[j][1]], color="#ff6b1a" if hit else "#6b665c", lw=3 if hit else 1.4, zorder=1)
-                ax.text((pos[i][0] + pos[j][0]) / 2, (pos[i][1] + pos[j][1]) / 2, str(M[i][j]), fontsize=8, ha="center", va="center",
-                        bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"), zorder=3)
-    for i, (x, y) in enumerate(pos):
-        ax.scatter(x, y, s=650, color="#ff6b1a", edgecolors="#1f1e1c" if path and i in path else "#ffffff", linewidths=2.5, zorder=4)
-        ax.text(x, y, str(i + 1), color="white", ha="center", va="center", fontweight="bold", zorder=5)
-    ax.set_xlim(-1.3, 1.3)
-    ax.set_ylim(-1.3, 1.3)
-    ax.set_aspect("equal")
-    ax.set_axis_off()
-    fig.patch.set_alpha(0)
+def build_java_graph(excluded=None):
+    """Build a weighted undirected graph of Java cities."""
+    excluded = excluded or []
+    G = nx.Graph()
+    for city in cities:
+        if city not in excluded:
+            G.add_node(city)
+    for u, v, w in edges:
+        if u not in excluded and v not in excluded:
+            G.add_edge(u, v, weight=w)
+    return G
+
+
+def format_duration(minutes_total):
+    hours = int(minutes_total // 60)
+    minutes = int(round(minutes_total % 60))
+    if minutes == 60:
+        hours += 1
+        minutes = 0
+    return f"{hours} hr {minutes} min" if hours else f"{minutes} min"
+
+
+def draw_network(G, path):
+    """Draw the Java network graph and highlight the shortest path."""
+    # Use real coordinates: x = longitude, y = latitude
+    pos = {city: (cities[city][1], cities[city][0]) for city in G.nodes}
+    path_edges = set(zip(path, path[1:])) | set(zip(path[1:], path))
+
+    normal_edges = [e for e in G.edges if e not in path_edges]
+    highlight_edges = [e for e in G.edges if e in path_edges]
+
+    fig, ax = plt.subplots(figsize=(13, 5.5), dpi=200)
+    fig.patch.set_facecolor(GRAPH_BG)
+    ax.set_facecolor(GRAPH_BG)
+
+    nx.draw_networkx_edges(
+        G, pos, edgelist=normal_edges, ax=ax,
+        edge_color=GRAPH_EDGE, width=1.5
+    )
+    nx.draw_networkx_edges(
+        G, pos, edgelist=highlight_edges, ax=ax,
+        edge_color=GRAPH_PATH, width=4.5
+    )
+
+    edge_labels = nx.get_edge_attributes(G, "weight")
+    nx.draw_networkx_edge_labels(
+        G, pos, edge_labels=edge_labels, ax=ax,
+        font_size=9, font_color="#000000", font_weight="bold",
+        bbox=dict(facecolor="white", edgecolor="none", alpha=1, pad=1)
+    )
+
+    node_colors = [
+        GRAPH_PATH if city in path else GRAPH_NODE for city in G.nodes
+    ]
+    nx.draw_networkx_nodes(
+        G, pos, ax=ax, node_color=node_colors,
+        node_size=420, edgecolors="black", linewidths=1
+    )
+    nx.draw_networkx_labels(
+        G, {c: (x, y + 0.12) for c, (x, y) in pos.items()}, ax=ax,
+        font_size=8, font_color="black", font_weight="bold"
+    )
+
+    ax.axis("off")
+    plt.tight_layout()
     return fig
 
 
-def halaman_matriks():
-    header("GRAPH MATRIX APP", "Aplikasi ini mendemonstrasikan konsep teori graf: visualisasi graf, derajat node, dan matriks adjacency.")
-    t1, t2, t3 = st.tabs(["🎲 GRAPH VISUALIZATION", "📈 NODE DEGREES", "🔢 ADJACENCY MATRIX"])
-    with t1:
-        kiri, kanan = st.columns([1, 1.5])
-        with kiri.container(border=True):
-            sec("⚙️ Graph Configuration")
-            st.markdown("**Create a Random Graph**")
-            n = st.slider("Number of Nodes", 2, 12, 6)
-            m = st.slider("Number of Edges", 1, n * (n - 1) // 2, min(8, n * (n - 1) // 2))
-            if st.button("🎲 Generate Random Graph"):
-                st.session_state.M = acak(n, m)
-                st.success(f"Generated graph with {n} nodes and {m} edges!")
-        with kanan.container(border=True):
-            sec("👁️ Graph Visualization")
-            M = st.session_state.get("M")
-            if M is None:
-                st.info("Please generate a random graph using the controls on the left to see the visualization here.")
-            else:
-                labels = [str(i) for i in range(1, len(M) + 1)]
-                p1, p2 = st.columns(2)
-                s = p1.selectbox("Shortest path from node", labels, index=0)
-                t = p2.selectbox("to node", labels, index=len(M) - 1)
-                path, total = dijkstra(M, int(s) - 1, int(t) - 1)
-                if path is None:
-                    st.warning("Tidak ada jalur antara kedua node itu.")
-                else:
-                    st.success(f"Path: {' → '.join(str(p + 1) for p in path)}  |  Total weight: {total}")
-                st.pyplot(gambar_graf(M, path))
-                plt.close("all")
-    M = st.session_state.get("M")
-    with t2:
-        if M is None:
-            st.info("Generate a graph first.")
+# ==========================================
+# 5b. GNN HELPERS (GCN WITH NUMPY)
+# ==========================================
+
+def haversine_km(a, b):
+    """Straight-line distance (km) between two (lat, lon) points."""
+    lat1, lon1 = map(math.radians, a)
+    lat2, lon2 = map(math.radians, b)
+    h = (math.sin((lat2 - lat1) / 2) ** 2
+         + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2)
+    return 2 * 6371 * math.asin(math.sqrt(h))
+
+
+def train_gnn(G, cities, source, hidden=16, epochs=300,
+              train_ratio=0.6, lr=0.02, seed=42):
+    """
+    Train a 2-layer Graph Convolutional Network (GCN) with NumPy.
+    Task: estimate the road shortest-path distance from `source`
+    to every city (node regression). Labels come from Dijkstra.
+    """
+    rng = np.random.default_rng(seed)
+    names = list(G.nodes)
+    n = len(names)
+    idx = {c: i for i, c in enumerate(names)}
+
+    # --- normalised adjacency:  A_hat = D^-1/2 (A + I) D^-1/2 ---
+    A = nx.to_numpy_array(G, nodelist=names, weight=None)
+    A_tilde = A + np.eye(n)
+    d_inv_sqrt = np.diag(1.0 / np.sqrt(A_tilde.sum(axis=1)))
+    A_hat = d_inv_sqrt @ A_tilde @ d_inv_sqrt
+
+    # --- node features ---
+    lats = np.array([cities[c][0] for c in names])
+    lons = np.array([cities[c][1] for c in names])
+    straight = np.array([haversine_km(cities[source], cities[c]) for c in names])
+    degree = A.sum(axis=1)
+    is_source = np.array([1.0 if c == source else 0.0 for c in names])
+
+    def norm(v):
+        return (v - v.mean()) / (v.std() + 1e-9)
+
+    X = np.column_stack([
+        norm(lats), norm(lons), straight / 1000.0, norm(degree), is_source
+    ])
+
+    # --- labels: true shortest distance from Dijkstra ---
+    dist = nx.single_source_dijkstra_path_length(G, source, weight="weight")
+    y_true = np.array([dist.get(c, np.nan) for c in names])
+    reachable = ~np.isnan(y_true)
+    # The GNN learns the *detour* (road distance - straight-line distance),
+    # which is a much smoother signal than the raw distance.
+    y = (np.nan_to_num(y_true) - straight) / 1000.0
+
+    # --- train / test split (source is always a training node) ---
+    candidates = [i for i in range(n) if reachable[i] and names[i] != source]
+    rng.shuffle(candidates)
+    n_train = max(2, int(round(train_ratio * len(candidates))))
+    train_idx = set(candidates[:n_train]) | {idx[source]}
+    train_mask = np.array([1.0 if i in train_idx else 0.0 for i in range(n)])
+    test_mask = np.array([
+        1.0 if (i not in train_idx and reachable[i]) else 0.0
+        for i in range(n)
+    ])
+
+    # --- weights ---
+    f = X.shape[1]
+    W1 = rng.normal(0, np.sqrt(2.0 / f), (f, hidden))
+    b1 = np.zeros(hidden)
+    W2 = rng.normal(0, np.sqrt(1.0 / hidden), (hidden, 1))
+    b2 = np.zeros(1)
+    params = [W1, b1, W2, b2]
+    m_ = [np.zeros_like(p) for p in params]
+    v_ = [np.zeros_like(p) for p in params]
+
+    AX = A_hat @ X
+    losses = []
+    for t in range(1, epochs + 1):
+        # forward
+        Z1 = AX @ W1 + b1
+        H1 = np.maximum(Z1, 0)
+        AH = A_hat @ H1
+        Z2 = (AH @ W2 + b2).ravel()
+
+        err = (Z2 - y) * train_mask
+        loss = float((err ** 2).sum() / train_mask.sum())
+        losses.append(loss)
+
+        # backward
+        dZ2 = (2 * err / train_mask.sum()).reshape(-1, 1)
+        dW2 = AH.T @ dZ2
+        db2 = dZ2.sum(axis=0)
+        dH1 = A_hat @ dZ2 @ W2.T
+        dZ1 = dH1 * (Z1 > 0)
+        dW1 = AX.T @ dZ1
+        db1 = dZ1.sum(axis=0)
+        grads = [dW1, db1, dW2, db2]
+
+        # Adam update
+        for k, (p, g) in enumerate(zip(params, grads)):
+            m_[k] = 0.9 * m_[k] + 0.1 * g
+            v_[k] = 0.999 * v_[k] + 0.001 * g ** 2
+            m_hat = m_[k] / (1 - 0.9 ** t)
+            v_hat = v_[k] / (1 - 0.999 ** t)
+            p -= lr * m_hat / (np.sqrt(v_hat) + 1e-8)
+            if k in (0, 2):
+                p *= (1 - 1e-3)               # weight decay
+
+    # final prediction
+    H1 = np.maximum(AX @ W1 + b1, 0)
+    detour = (A_hat @ H1 @ W2 + b2).ravel() * 1000.0
+    pred = np.maximum(straight + detour, 0)
+    pred[idx[source]] = 0.0                      # the source is distance 0
+
+    rows = []
+    for i, c in enumerate(names):
+        if not reachable[i]:
+            continue
+        rows.append({
+            "City": c,
+            "Set": "Train" if i in train_idx else "Test",
+            "Dijkstra (km)": round(float(y_true[i]), 1),
+            "Straight-line (km)": round(float(straight[i]), 1),
+            "GNN Estimate (km)": round(float(pred[i]), 1),
+            "Error (km)": round(float(abs(pred[i] - y_true[i])), 1),
+        })
+
+    def mae(mask):
+        sel = mask.astype(bool)
+        return float(np.abs(pred[sel] - y_true[sel]).mean()) if sel.any() else float("nan")
+
+    return {
+        "rows": rows,
+        "losses": losses,
+        "mae_train": mae(train_mask),
+        "mae_test": mae(test_mask),
+        "mae_straight": float(np.abs(straight[test_mask.astype(bool)] - y_true[test_mask.astype(bool)]).mean()) if test_mask.any() else float("nan"),
+        "A_hat": A_hat,
+        "names": names,
+    }
+
+
+# ==========================================
+# 6. OSRM ROUTE FUNCTION (REAL ROADS)
+# ==========================================
+
+@st.cache_data(ttl=900)
+def get_route(start, end):
+    """Get a driving route from the public OSRM routing service."""
+    start_lat, start_lon = start
+    end_lat, end_lon = end
+
+    url = (
+        "https://router.project-osrm.org/route/v1/driving/"
+        f"{start_lon},{start_lat};{end_lon},{end_lat}"
+        "?overview=full&geometries=geojson&steps=false"
+    )
+
+    try:
+        response = requests.get(
+            url,
+            headers={"User-Agent": "JavaRouteStudentProject/1.0"},
+            timeout=25
+        )
+        response.raise_for_status()
+        data = response.json()
+
+        if data.get("code") != "Ok" or not data.get("routes"):
+            return {"status": "NO_ROUTE"}
+
+        route = data["routes"][0]
+        coordinates = [
+            [point[1], point[0]]
+            for point in route["geometry"]["coordinates"]
+        ]
+
+        return {
+            "status": "OK",
+            "coordinates": coordinates,
+            "distance": route["distance"] / 1000,
+            "duration": route["duration"] / 60,
+        }
+
+    except requests.RequestException as error:
+        return {"status": "CONNECTION_ERROR", "message": str(error)}
+    except (KeyError, IndexError, TypeError, ValueError) as error:
+        return {"status": "DATA_ERROR", "message": str(error)}
+
+
+# ==========================================
+# 7. SIDEBAR NAVIGATION
+# ==========================================
+
+st.sidebar.markdown(
+    "<h2 style='color:white;'>🌏 Java Route</h2>",
+    unsafe_allow_html=True
+)
+
+st.sidebar.markdown(
+    "<p style='color:#B8DDE5;'>Graph Theory Project</p>",
+    unsafe_allow_html=True
+)
+
+menu = st.sidebar.radio(
+    "NAVIGATION",
+    [
+        "Home",
+        "Team Profiles",
+        "Graph Matrix",
+        "Java Route Finder",
+        "GNN"
+    ]
+)
+
+st.sidebar.markdown("---")
+
+st.sidebar.markdown(
+    "<p style='font-size:12px;color:#B8DDE5;'>"
+    "Explore · Plan · Travel<br>"
+    "Graph Theory Application"
+    "</p>",
+    unsafe_allow_html=True
+)
+
+
+# ==========================================
+# 8. HOME / DASHBOARD
+# ==========================================
+
+if menu == "Home":
+
+    st.markdown("""
+    <div class="hero">
+        <p style="letter-spacing:4px;font-size:12px;">
+            EXPLORE · PLAN · TRAVEL
+        </p>
+        <h1>Discover the Best Route<br>Across Java</h1>
+        <p>
+            With Graph Theory, explore the network,
+            find the shortest path, and travel smarter.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="section-title">Project Overview</div>',
+        unsafe_allow_html=True
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.markdown(f"""
+        <div class="info-card">
+            <h3>City Locations</h3>
+            <h2>{len(cities)}</h2>
+            <p class="small-text">Cities across Java Island</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col2:
+        st.markdown(f"""
+        <div class="info-card">
+            <h3>Road Connections</h3>
+            <h2>{len(edges)}</h2>
+            <p class="small-text">Weighted edges in the graph</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col3:
+        st.markdown("""
+        <div class="info-card">
+            <h3>Algorithm</h3>
+            <h2>Dijkstra</h2>
+            <p class="small-text">Shortest path + real road routing</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="section-title">About This Project</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("""
+    Java Route is an interactive application based on
+    Discrete Mathematics and Graph Theory.
+
+    This project represents cities as vertices and connections
+    between cities as edges. It demonstrates how graph concepts
+    can be used to understand networks and shortest paths.
+    """)
+
+    st.info(
+        "Explore the navigation menu to discover the project features."
+    )
+
+
+# ==========================================
+# 9. TEAM PROFILES
+# ==========================================
+
+elif menu == "Team Profiles":
+
+    st.markdown(
+        '<div class="section-title">Meet Our Team</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("The people behind this Graph Theory project.")
+
+    members = [
+        {
+            "name": "Muh Fauzi Fathurrahim Hubu",
+            "role": "Project Leader",
+            "description": "Responsible for project planning and development.",
+            "photo": "assets/anggota1.jpg"
+        },
+        {
+            "name": "Jacqualin Naftaly Belicia",
+            "role": "Research & Analysis",
+            "description": "Responsible for research and graph analysis.",
+            "photo": "assets/anggota2.jpg"
+        },
+        {
+            "name": "Fidela Magda Noreen",
+            "role": "UI & Documentation",
+            "description": "Responsible for interface design and documentation.",
+            "photo": "assets/anggota3.jpg"
+        }
+    ]
+
+    cols = st.columns(3)
+
+    for index, member in enumerate(members):
+        with cols[index]:
+            with st.container(border=True):
+                try:
+                    st.image(member["photo"], width=200)
+                except Exception:
+                    st.markdown("👤")
+
+                st.markdown(
+                    f"<h3>{member['name']}</h3>",
+                    unsafe_allow_html=True
+                )
+                st.markdown(
+                    f"<p style='color:#168C8C;font-weight:700;'>"
+                    f"{member['role']}</p>",
+                    unsafe_allow_html=True
+                )
+                st.write(member["description"])
+
+
+# ==========================================
+# 10. GRAPH MATRIX
+# ==========================================
+
+elif menu == "Graph Matrix":
+
+    st.markdown(
+        '<div class="section-title">Graph Matrix</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write(
+        "Explore graph structures, vertices, edges, and adjacency matrices."
+    )
+
+    graph_type = st.selectbox(
+        "Choose Graph Type",
+        ["Complete Graph", "Path Graph", "Cycle Graph", "Random Graph"]
+    )
+
+    number = st.slider(
+        "Number of Vertices",
+        min_value=3,
+        max_value=10,
+        value=5
+    )
+
+    nodes = list(range(1, number + 1))
+
+    if graph_type == "Random Graph":
+        max_edges = number * (number - 1) // 2
+        num_edges = st.slider(
+            "Number of Edges",
+            min_value=number - 1,
+            max_value=max_edges,
+            value=min(number + 2, max_edges)
+        )
+        G = nx.gnm_random_graph(number, num_edges, seed=42)
+        G = nx.relabel_nodes(G, {i: i + 1 for i in range(number)})
+    elif graph_type == "Complete Graph":
+        G = nx.complete_graph(nodes)
+    elif graph_type == "Path Graph":
+        G = nx.path_graph(nodes)
+    else:
+        G = nx.cycle_graph(nodes)
+
+    st.markdown("### Graph Visualization")
+
+    positions = nx.spring_layout(G, seed=42)
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    nx.draw_networkx(
+        G,
+        positions,
+        ax=ax,
+        node_color=SKY,
+        edge_color=TEAL,
+        node_size=1300,
+        font_size=12,
+        font_weight="bold",
+        font_color=NAVY,
+        width=2
+    )
+
+    ax.set_facecolor(BEIGE)
+    fig.patch.set_facecolor(BEIGE)
+    ax.axis("off")
+
+    st.pyplot(fig)
+    plt.close(fig)
+
+    st.markdown("### Adjacency Matrix")
+
+    matrix = nx.to_numpy_array(G, nodelist=nodes, dtype=int)
+    st.dataframe(matrix, use_container_width=True)
+
+    st.markdown("### Vertex Degrees")
+
+    degree_data = {
+        "Vertex": nodes,
+        "Degree": [G.degree(node) for node in nodes]
+    }
+    st.dataframe(degree_data, use_container_width=True)
+
+    st.markdown("### Graph Information")
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Vertices", G.number_of_nodes())
+    c2.metric("Edges", G.number_of_edges())
+    c3.metric("Graph Type", graph_type)
+
+
+# ==========================================
+# 11. JAVA ROUTE FINDER
+# ==========================================
+
+elif menu == "Java Route Finder":
+
+    st.markdown("""
+    <div class="hero">
+        <p style="letter-spacing:3px;font-size:12px;">
+            JAVA ISLAND NETWORK
+        </p>
+        <h1>Find Your Best Route</h1>
+        <p>
+            Pick two cities, choose a method, and compare the results.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    city_names = list(cities.keys())
+
+    col1, col2 = st.columns(2)
+    with col1:
+        start_city = st.selectbox("Starting Point", city_names, index=0)
+    with col2:
+        end_city = st.selectbox("Destination", city_names, index=9)
+
+    method = st.radio(
+        "Route Method",
+        [
+            "Shortest Path (Dijkstra on Graph)",
+            "Real Road Route (OSRM Map)"
+        ],
+        horizontal=True
+    )
+
+    # ------------------------------------------
+    # METHOD A: DIJKSTRA ON THE JAVA GRAPH
+    # ------------------------------------------
+    if method == "Shortest Path (Dijkstra on Graph)":
+
+        c1, c2 = st.columns(2)
+        with c1:
+            transport = st.selectbox(
+                "Transportation (for time estimate)",
+                list(average_speed.keys())
+            )
+        with c2:
+            avoid = st.multiselect(
+                "Avoid cities (optional)",
+                [c for c in city_names if c not in (start_city, end_city)]
+            )
+
+        if start_city == end_city:
+            st.warning("Please select two different cities.")
         else:
-            n = len(M)
-            df = pd.DataFrame({"Node": [str(i + 1) for i in range(n)], "Degree": [sum(1 for v in M[u] if v > 0) for u in range(n)],
-                               "Weighted degree": [sum(M[u]) for u in range(n)]})
-            st.dataframe(df, hide_index=True, use_container_width=True)
-            st.bar_chart(df.set_index("Node")["Degree"])
-            st.caption(f"Jumlah node: {n}  |  Jumlah edge: {sum(1 for i in range(n) for j in range(i + 1, n) if M[i][j] > 0)}")
-    with t3:
-        if M is None:
-            st.info("Generate a graph first.")
-        else:
-            lab = [str(i) for i in range(1, len(M) + 1)]
-            dfm = pd.DataFrame(M, index=lab, columns=lab)
-            st.dataframe(dfm, use_container_width=True)
-            st.download_button("Download matrix (CSV)", dfm.to_csv().encode("utf-8"), "adjacency_matrix.csv", "text/csv")
+            G = build_java_graph(excluded=avoid)
 
-
-# =========================== JAVA ROUTE ===========================
-# nama: (latitude, longitude)
-KOTA = {
-    "Jakarta": (-6.2088, 106.8456), "Tangerang": (-6.1783, 106.6319), "Serang": (-6.1200, 106.1503),
-    "Bekasi": (-6.2383, 106.9756), "Depok": (-6.4025, 106.7942), "Bogor": (-6.5950, 106.8166),
-    "Sukabumi": (-6.9277, 106.9300), "Bandung": (-6.9175, 107.6191), "Garut": (-7.2279, 107.9087),
-    "Tasikmalaya": (-7.3274, 108.2207), "Cirebon": (-6.7063, 108.5570), "Tegal": (-6.8694, 109.1402),
-    "Pekalongan": (-6.8886, 109.6753), "Purwokerto": (-7.4242, 109.2302), "Cilacap": (-7.7268, 109.0156),
-    "Semarang": (-6.9667, 110.4167), "Magelang": (-7.4706, 110.2177), "Yogyakarta": (-7.7956, 110.3695),
-    "Gunung Kidul (Wonosari)": (-7.9644, 110.6000), "Surakarta (Solo)": (-7.5666, 110.8167),
-    "Madiun": (-7.6298, 111.5239), "Kediri": (-7.8480, 112.0178), "Blitar": (-8.0954, 112.1609),
-    "Tuban": (-6.8976, 112.0645), "Mojokerto": (-7.4704, 112.4401), "Surabaya": (-7.2575, 112.7521),
-    "Sidoarjo": (-7.4478, 112.7183), "Malang": (-7.9666, 112.6326), "Pasuruan": (-7.6453, 112.9075),
-    "Probolinggo": (-7.7543, 113.2159), "Jember": (-8.1845, 113.6681), "Banyuwangi": (-8.2192, 114.3691),
-}
-OSRM = "https://router.project-osrm.org/route/v1/driving"
-SEPEDA = "https://routing.openstreetmap.de/routed-bike/route/v1/driving"
-# kendaraan: (server, pengali durasi, kecepatan rata-rata km/jam untuk perkiraan cadangan)
-PROFIL = {"🚗 Mobil": (OSRM, 1.0, 65), "🏍️ Motor": (OSRM, 1.1, 50), "🚌 Bus": (OSRM, 1.35, 45), "🚲 Sepeda": (SEPEDA, 1.0, 15)}
-
-
-def hav(a, b):
-    p1, p2 = math.radians(a[0]), math.radians(b[0])
-    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(b[1] - a[1]) / 2) ** 2
-    return 6371 * 2 * math.asin(math.sqrt(h))
-
-
-def jalan_utama(rt):
-    tot = {}
-    for leg in rt["legs"]:
-        for s in leg["steps"]:
-            if s.get("name"):
-                tot[s["name"]] = tot.get(s["name"], 0) + s["distance"]
-    return ", ".join(n for n, _ in sorted(tot.items(), key=lambda x: -x[1])[:3])
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def ambil_rute(base, titik, alt):
-    koord = ";".join(f"{lon},{lat}" for lat, lon in titik)
-    r = requests.get(f"{base}/{koord}", timeout=15, headers={"User-Agent": "student-java-route-finder"},
-                     params={"overview": "full", "geometries": "geojson", "steps": "true", "alternatives": "true" if alt else "false"})
-    r.raise_for_status()
-    d = r.json()
-    if d.get("code") != "Ok":
-        raise ValueError(d.get("code"))
-    return [{"km": x["distance"] / 1000, "detik": x["duration"], "lewat": jalan_utama(x),
-             "geo": [(la, lo) for lo, la in x["geometry"]["coordinates"]]} for x in d["routes"]]
-
-
-def peta(titik, rute, pilih):
-    m = folium.Map(location=[-7.4, 110.3], zoom_start=7, tiles="OpenStreetMap")
-    for nama, (la, lo) in KOTA.items():
-        folium.CircleMarker((la, lo), radius=4, color="#6b665c", fill=True, tooltip=nama).add_to(m)
-    for i, r in enumerate(rute):
-        if i != pilih:
-            folium.PolyLine(r["geo"], color="#6b8cff", weight=4, opacity=0.6).add_to(m)
-    if rute:
-        folium.PolyLine(rute[pilih]["geo"], color="#ff6b1a", weight=6, opacity=0.95).add_to(m)
-        folium.Marker(titik[0], icon=folium.Icon(color="green", icon="play"), tooltip="Start").add_to(m)
-        folium.Marker(titik[-1], icon=folium.Icon(color="red", icon="stop"), tooltip="Tujuan").add_to(m)
-        m.fit_bounds(rute[pilih]["geo"])
-    return m
-
-
-def fmt(detik):
-    mnt = int(round(detik / 60))
-    return f"{mnt // 60} jam {mnt % 60} menit"
-
-
-def halaman_rute():
-    header("JAVA ROUTE FINDER", "Pilih kota asal, tujuan, dan kendaraan untuk melihat rute, pilihan jalur, dan estimasi waktu perjalanan.")
-    kiri, kanan = st.columns([1, 1.5])
-    with kiri.container(border=True):
-        sec("📍 Select Your Route")
-        asal = st.selectbox("Start City", list(KOTA), index=list(KOTA).index("Jakarta"))
-        tujuan = st.selectbox("Destination City", list(KOTA), index=list(KOTA).index("Surakarta (Solo)"))
-        kendaraan = st.radio("Vehicle", list(PROFIL), horizontal=True)
-        via = st.multiselect("Lewat kota (opsional)", [k for k in KOTA if k not in (asal, tujuan)])
-        sec("🔧 Routing Options")
-        pakai_osrm = st.checkbox("Use OSRM for accurate routing (recommended)", value=True)
-        alt = st.checkbox("Show alternative routes", value=True)
-        berangkat = st.time_input("Jam berangkat", value=datetime.strptime("08:00", "%H:%M").time())
-        istirahat = st.checkbox("Tambah istirahat 15 menit tiap 3 jam", value=True)
-        cari = st.button("🔎 Find Route")
-
-    if cari:
-        if asal == tujuan:
-            st.session_state.hasil = None
-            kiri.warning("Kota asal dan tujuan harus berbeda.")
-        else:
-            titik = tuple([KOTA[asal]] + [KOTA[v] for v in via] + [KOTA[tujuan]])
-            base, faktor, v = PROFIL[kendaraan]
             try:
-                if not pakai_osrm:
-                    raise RuntimeError("osrm off")
-                with st.spinner("Mencari rute..."):
-                    rute = ambil_rute(base, titik, alt and not via)
-                for r in rute:
-                    r["detik"] = r["detik"] * faktor
-                sumber = "OSRM"
-            except Exception:
-                km = sum(hav(a, b) for a, b in zip(titik, titik[1:])) * 1.3
-                rute = [{"km": km, "detik": km / v * 3600, "lewat": "garis lurus x 1,3 (perkiraan)", "geo": list(titik)}]
-                sumber = "PERKIRAAN"
-            st.session_state.hasil = dict(titik=titik, rute=rute, sumber=sumber, kendaraan=kendaraan, istirahat=istirahat, berangkat=berangkat)
+                path = nx.dijkstra_path(G, start_city, end_city, weight="weight")
+                total_km = nx.dijkstra_path_length(
+                    G, start_city, end_city, weight="weight"
+                )
+            except nx.NetworkXNoPath:
+                st.error(
+                    f"No path from {start_city} to {end_city} with the "
+                    "selected cities avoided. Remove a city from the "
+                    "avoid list and try again."
+                )
+                path = None
 
-    h = st.session_state.get("hasil")
-    with kanan.container(border=True):
-        sec("🗺️ Interactive Java Map")
-        pilih = 0
-        if h:
-            if h["sumber"] == "PERKIRAAN":
-                st.warning("Server rute tidak bisa dihubungi atau OSRM dimatikan. Yang tampil adalah perkiraan garis lurus, bukan jalan sebenarnya.")
-            pilih = st.radio("Pilih rute", range(len(h["rute"])), format_func=lambda i: (
-                f"Rute {i + 1}{' (tercepat)' if i == 0 else ''}: {h['rute'][i]['km']:.0f} km, {fmt(h['rute'][i]['detik'])}"
-                f" | lewat {h['rute'][i]['lewat'] or '-'}"))
-            r = h["rute"][pilih]
-            detik = r["detik"] + (int(r["detik"] // 10800) * 900 if h["istirahat"] else 0)
-            tiba = datetime.combine(date.today(), h["berangkat"]) + timedelta(seconds=detik)
-            hari = (tiba.date() - date.today()).days
-            a, b, c = st.columns(3)
-            a.metric("Jarak", f"{r['km']:.0f} km")
-            b.metric("Estimasi waktu", fmt(detik))
-            c.metric("Perkiraan tiba", tiba.strftime("%H:%M") + (f" (+{hari} hari)" if hari else ""))
-        st_folium(peta(h["titik"] if h else (), h["rute"] if h else [], pilih), height=470, use_container_width=True, returned_objects=[])
-        if h:
-            st.caption("Waktu motor dan bus dihitung dari waktu mobil dengan pengali (1,1 dan 1,35). Itu perkiraan, bukan data resmi.")
+            if path:
+                speed = average_speed[transport]
+                est_minutes = total_km / speed * 60
 
+                st.markdown(
+                    f"<div class='route-box'><b>Route:</b> "
+                    f"{' → '.join(path)}</div>",
+                    unsafe_allow_html=True
+                )
 
-# =========================== TEAM ===========================
-def halaman_tim():
-    st.markdown(f'<div class="banner"><h1>TEAM MEMBER PROFILES</h1><p>Meet the talented team behind {NAMA_PROYEK}</p></div>', unsafe_allow_html=True)
-    for k, m in zip(st.columns(len(TIM)), TIM):
-        with k:
-            foto = os.path.join("foto", m["foto"]) if m["foto"] else ""
-            if foto and os.path.exists(foto):
-                st.image(foto, use_container_width=True)
-                st.markdown(f'<div class="card"><h3>{m["nama"]}</h3><p>{m["nim"]}</p><p>{m["peran"]}</p></div>', unsafe_allow_html=True)
+                m1, m2, m3, m4 = st.columns(4)
+                m1.metric("Total Distance", f"{total_km} km")
+                m2.metric("Estimated Time", format_duration(est_minutes))
+                m3.metric("Cities Passed", len(path))
+                m4.metric("Avg. Speed Used", f"{speed} km/h")
+
+                st.markdown("### Java Island Network Graph")
+                fig = draw_network(G, path)
+                st.pyplot(fig)
+                plt.close(fig)
+                st.caption(
+                    "Yellow edges and nodes show the shortest path. "
+                    "Numbers on edges are approximate road distances (km)."
+                )
+
+                st.markdown("### Step-by-Step Route")
+                steps = []
+                cumulative = 0
+                for i, (u, v) in enumerate(zip(path, path[1:]), start=1):
+                    leg = G[u][v]["weight"]
+                    cumulative += leg
+                    steps.append({
+                        "Step": i,
+                        "From": u,
+                        "To": v,
+                        "Distance (km)": leg,
+                        "Cumulative (km)": cumulative,
+                        "Est. Time": format_duration(leg / speed * 60),
+                    })
+                st.dataframe(
+                    pd.DataFrame(steps),
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                with st.expander("How Dijkstra found this route"):
+                    st.write(
+                        "Dijkstra's algorithm starts at the origin with "
+                        "distance 0, then repeatedly visits the unvisited "
+                        "city with the smallest known distance and updates "
+                        "its neighbours. Below is the final shortest "
+                        f"distance from **{start_city}** to every city."
+                    )
+                    all_dist = nx.single_source_dijkstra_path_length(
+                        G, start_city, weight="weight"
+                    )
+                    dist_table = pd.DataFrame(
+                        sorted(all_dist.items(), key=lambda x: x[1]),
+                        columns=["City", "Shortest Distance (km)"]
+                    )
+                    st.dataframe(
+                        dist_table,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+
+                st.markdown("### Path on the Map")
+                path_map = folium.Map(
+                    location=[-7.3, 110.0],
+                    zoom_start=7,
+                    tiles="OpenStreetMap"
+                )
+                for u, v, w in edges:
+                    if u in G and v in G:
+                        folium.PolyLine(
+                            [cities[u], cities[v]],
+                            color="#9AA5B1", weight=2, opacity=0.6,
+                            tooltip=f"{u} – {v}: {w} km"
+                        ).add_to(path_map)
+                for city in G.nodes:
+                    folium.CircleMarker(
+                        location=cities[city], radius=5,
+                        color=TEAL, fill=True, fill_color=TEAL,
+                        fill_opacity=0.8, tooltip=city
+                    ).add_to(path_map)
+                path_coords = [cities[c] for c in path]
+                folium.PolyLine(
+                    path_coords, color="#FFC300", weight=6, opacity=0.9,
+                    tooltip="Dijkstra shortest path"
+                ).add_to(path_map)
+                folium.Marker(
+                    cities[start_city], tooltip=f"Start: {start_city}",
+                    icon=folium.Icon(color="green", icon="play")
+                ).add_to(path_map)
+                folium.Marker(
+                    cities[end_city], tooltip=f"Destination: {end_city}",
+                    icon=folium.Icon(color="red", icon="flag")
+                ).add_to(path_map)
+                path_map.fit_bounds(path_coords)
+                st_folium(
+                    path_map, key="dijkstra_map",
+                    use_container_width=True, height=500
+                )
+
+                st.caption(
+                    "Distances are approximate graph weights and time is "
+                    "estimated as distance ÷ average speed. For real road "
+                    "data, switch to the OSRM method above."
+                )
+
+    # ------------------------------------------
+    # METHOD B: REAL ROAD ROUTE (OSRM)
+    # ------------------------------------------
+    else:
+
+        transport = st.selectbox(
+            "Transportation",
+            [
+                "Private Car",
+                "Intercity Bus",
+                "TransJakarta",
+                "MRT Jakarta",
+                "LRT Jakarta",
+                "LRT Jabodebek"
+            ]
+        )
+
+        if "java_route_result" not in st.session_state:
+            st.session_state.java_route_result = None
+        if "java_route_selection" not in st.session_state:
+            st.session_state.java_route_selection = None
+
+        if start_city == end_city:
+            st.warning("Please select two different cities.")
+            st.session_state.java_route_result = None
+            st.session_state.java_route_selection = None
+
+        elif st.button("Calculate Route", key="calculate_java_route"):
+            st.session_state.java_route_selection = (
+                start_city, end_city, transport
+            )
+
+            if transport != "Private Car":
+                st.session_state.java_route_result = {
+                    "status": "NO_TRANSPORT",
+                    "transport": transport
+                }
             else:
-                ini = "".join(w[0] for w in m["nama"].split()[:2]).upper()
-                st.markdown(f'<div class="card"><div class="avatar">{ini}</div><h3>{m["nama"]}</h3><p>{m["nim"]}</p><p>{m["peran"]}</p></div>', unsafe_allow_html=True)
+                with st.spinner("Calculating driving route..."):
+                    result = get_route(cities[start_city], cities[end_city])
+                st.session_state.java_route_result = result
+
+        current_selection = (start_city, end_city, transport)
+        saved_result = st.session_state.java_route_result
+
+        if (
+            saved_result is not None
+            and st.session_state.java_route_selection == current_selection
+        ):
+            if saved_result["status"] == "NO_TRANSPORT":
+                st.warning(
+                    f"No Transportation: OSRM public routing supports road "
+                    f"driving routes only. A verified {transport} route is "
+                    f"not available in this project."
+                )
+                st.info(
+                    "Distance and travel time are not displayed because a "
+                    "verified route for this transportation mode is "
+                    "unavailable."
+                )
+
+            elif saved_result["status"] == "NO_ROUTE":
+                st.warning(
+                    f"No Transportation: OSRM could not find a driving "
+                    f"route from {start_city} to {end_city}."
+                )
+
+            elif saved_result["status"] != "OK":
+                st.error(
+                    "Unable to retrieve the route. Details: "
+                    f"{saved_result.get('message', saved_result['status'])}"
+                )
+
+            else:
+                route_coordinates = saved_result["coordinates"]
+                distance = saved_result["distance"]
+                duration = saved_result["duration"]
+
+                st.success("Driving route calculated successfully!")
+
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Distance", f"{distance:.2f} km")
+                c2.metric("Estimated Duration", format_duration(duration))
+                c3.metric("Transportation", "Private Car")
+
+                # Compare with the graph result
+                try:
+                    graph_km = nx.dijkstra_path_length(
+                        build_java_graph(), start_city, end_city,
+                        weight="weight"
+                    )
+                    st.info(
+                        f"For comparison: Dijkstra on our graph gives "
+                        f"{graph_km} km for {start_city} → {end_city}."
+                    )
+                except nx.NetworkXNoPath:
+                    pass
+
+                google_maps_url = (
+                    "https://www.google.com/maps/dir/?api=1"
+                    f"&origin={requests.utils.quote(start_city + ', Indonesia')}"
+                    f"&destination={requests.utils.quote(end_city + ', Indonesia')}"
+                    "&travelmode=driving"
+                )
+                st.markdown(
+                    f"[Open this route in Google Maps]({google_maps_url})"
+                )
+
+                st.markdown("### Route Map")
+                java_map = folium.Map(
+                    location=[-7.3, 110.0],
+                    zoom_start=7,
+                    tiles="OpenStreetMap"
+                )
+
+                for city, coordinates in cities.items():
+                    folium.CircleMarker(
+                        location=coordinates,
+                        radius=5,
+                        color=TEAL,
+                        fill=True,
+                        fill_color=TEAL,
+                        fill_opacity=0.8,
+                        tooltip=city
+                    ).add_to(java_map)
+
+                folium.Marker(
+                    cities[start_city],
+                    tooltip=f"Start: {start_city}",
+                    icon=folium.Icon(color="green", icon="play")
+                ).add_to(java_map)
+
+                folium.Marker(
+                    cities[end_city],
+                    tooltip=f"Destination: {end_city}",
+                    icon=folium.Icon(color="red", icon="flag")
+                ).add_to(java_map)
+
+                folium.PolyLine(
+                    route_coordinates,
+                    color=TEAL,
+                    weight=5,
+                    opacity=0.9,
+                    tooltip="OSRM driving route"
+                ).add_to(java_map)
+
+                java_map.fit_bounds(route_coordinates)
+                st_folium(
+                    java_map,
+                    key="java_route_map",
+                    use_container_width=True,
+                    height=550
+                )
+
+                st.caption(
+                    "Driving distance and estimated duration are provided "
+                    "by the public OSRM routing service. Actual travel "
+                    "conditions may change. Public OSRM service is provided "
+                    "for demonstration and limited use."
+                )
 
 
-# =========================== NAVIGASI ===========================
-HALAMAN = {"👥 TEAM PROFILES": halaman_tim, "📊 GRAPH MATRIX APP": halaman_matriks, "🗺️ JAVA ROUTE FINDER": halaman_rute}
-st.session_state.setdefault("halaman", "👥 TEAM PROFILES")
-with st.sidebar:
-    st.markdown(f'<div class="side-title">🌐 {JUDUL}</div><div class="side-sub">{SUBJUDUL}</div><hr>', unsafe_allow_html=True)
-    for nama in HALAMAN:
-        if st.button(nama, key=f"nav_{nama}", use_container_width=True):
-            st.session_state.halaman = nama
-HALAMAN[st.session_state.halaman]()
+# ==========================================
+# 12. GNN (GRAPH NEURAL NETWORK)
+# ==========================================
+
+elif menu == "GNN":
+
+    st.markdown("""
+    <div class="hero">
+        <p style="letter-spacing:3px;font-size:12px;">
+            GRAPH NEURAL NETWORK
+        </p>
+        <h1>Estimate Shortest Paths<br>with a GNN</h1>
+        <p>
+            The same Java Island graph, now used to train a neural
+            network that estimates distances between cities.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="section-title">How It Works</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("""
+    A Graph Neural Network (GNN) learns from the structure of a graph.
+    Here, every **city is a node** and every **road is an edge**, exactly
+    like the Java Route Finder. In each layer, a city collects information
+    from its neighbouring cities (message passing) and updates its own
+    representation. This project uses a 2-layer Graph Convolutional
+    Network (GCN):
+    """)
+
+    st.latex(
+        r"H^{(l+1)} = \sigma\left(\hat{A}\, H^{(l)} W^{(l)}\right), "
+        r"\quad \hat{A} = D^{-1/2}(A + I)D^{-1/2}"
+    )
+
+    st.write("""
+    **Task:** choose a source city. Dijkstra gives the true shortest
+    distance to every city. The GNN only sees the true distance of some
+    cities (training set) and must **estimate** the rest (test set), using
+    each city's coordinates, number of connections, straight-line distance
+    to the source, and its neighbours' information.
+    """)
+
+    city_names = list(cities.keys())
+
+    col1, col2 = st.columns(2)
+    with col1:
+        gnn_source = st.selectbox(
+            "Source City", city_names, index=0, key="gnn_source"
+        )
+    with col2:
+        gnn_dest = st.selectbox(
+            "Destination City (to estimate)", city_names, index=9,
+            key="gnn_dest"
+        )
+
+    p1, p2, p3 = st.columns(3)
+    with p1:
+        hidden_units = st.slider("Hidden Units", 4, 32, 16, step=4)
+    with p2:
+        epochs = st.slider("Training Epochs", 100, 600, 300, step=100)
+    with p3:
+        train_ratio = st.slider(
+            "Training Data (%)", 30, 80, 60, step=10
+        )
+
+    if gnn_source == gnn_dest:
+        st.warning("Please select two different cities.")
+    else:
+        G_java = build_java_graph()
+        settings = (
+            gnn_source, hidden_units, epochs, train_ratio
+        )
+
+        if st.button("Train GNN", key="train_gnn"):
+            with st.spinner("Training the GNN..."):
+                st.session_state.gnn_result = train_gnn(
+                    G_java, cities, gnn_source,
+                    hidden=hidden_units, epochs=epochs,
+                    train_ratio=train_ratio / 100
+                )
+            st.session_state.gnn_settings = settings
+
+        result = st.session_state.get("gnn_result")
+
+        if result is not None and st.session_state.get("gnn_settings") == settings:
+            table = pd.DataFrame(result["rows"])
+            dest_row = table[table["City"] == gnn_dest].iloc[0]
+
+            st.success("GNN training finished!")
+
+            st.markdown(
+                f"### Estimate: {gnn_source} → {gnn_dest}"
+            )
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Dijkstra (true)", f"{dest_row['Dijkstra (km)']} km")
+            m2.metric(
+                "GNN Estimate",
+                f"{dest_row['GNN Estimate (km)']} km",
+                delta=f"{dest_row['GNN Estimate (km)'] - dest_row['Dijkstra (km)']:+.1f} km",
+                delta_color="off"
+            )
+            m3.metric("City Used In", dest_row["Set"])
+
+            st.markdown("### Model Accuracy")
+            a1, a2, a3 = st.columns(3)
+            a1.metric("GNN Error (test)", f"{result['mae_test']:.1f} km")
+            a2.metric("GNN Error (train)", f"{result['mae_train']:.1f} km")
+            a3.metric(
+                "Straight-line Baseline Error",
+                f"{result['mae_straight']:.1f} km"
+            )
+            st.caption(
+                "Mean absolute error against Dijkstra. Test cities were "
+                "hidden during training. A GNN error lower than the "
+                "straight-line baseline means the graph structure helped."
+            )
+
+            st.markdown("### Shortest Path Used as Reference")
+            ref_path = nx.dijkstra_path(
+                G_java, gnn_source, gnn_dest, weight="weight"
+            )
+            st.markdown(
+                f"<div class='route-box'><b>Dijkstra route:</b> "
+                f"{' → '.join(ref_path)}</div>",
+                unsafe_allow_html=True
+            )
+            fig = draw_network(G_java, ref_path)
+            st.pyplot(fig)
+            plt.close(fig)
+
+            st.markdown("### Estimates for All Cities")
+            st.dataframe(
+                table, use_container_width=True, hide_index=True
+            )
+
+            g1, g2 = st.columns(2)
+            with g1:
+                st.markdown("#### Training Loss")
+                st.line_chart(
+                    pd.DataFrame({"Loss": result["losses"]})
+                )
+            with g2:
+                st.markdown("#### Dijkstra vs GNN")
+                fig2, ax2 = plt.subplots(figsize=(5, 4), dpi=150)
+                train_df = table[table["Set"] == "Train"]
+                test_df = table[table["Set"] == "Test"]
+                top = max(table["Dijkstra (km)"].max(),
+                          table["GNN Estimate (km)"].max())
+                ax2.plot([0, top], [0, top], color=GRAPH_EDGE, linestyle="--")
+                ax2.scatter(
+                    train_df["Dijkstra (km)"], train_df["GNN Estimate (km)"],
+                    color=GRAPH_NODE, label="Train", edgecolors="black"
+                )
+                ax2.scatter(
+                    test_df["Dijkstra (km)"], test_df["GNN Estimate (km)"],
+                    color=GRAPH_PATH, label="Test", edgecolors="black"
+                )
+                ax2.set_xlabel("Dijkstra (km)")
+                ax2.set_ylabel("GNN Estimate (km)")
+                ax2.legend()
+                fig2.tight_layout()
+                st.pyplot(fig2)
+                plt.close(fig2)
+
+            with st.expander("Normalised adjacency matrix (Â)"):
+                st.write(
+                    "This is the matrix the GCN uses for message passing "
+                    "between connected cities."
+                )
+                st.dataframe(
+                    pd.DataFrame(
+                        np.round(result["A_hat"], 2),
+                        index=result["names"], columns=result["names"]
+                    ),
+                    use_container_width=True
+                )
+        else:
+            st.info(
+                "Set the parameters above and press Train GNN."
+            )
+
+
+# ==========================================
+# 13. FOOTER
+# ==========================================
+
+st.markdown("""
+<div class="footer">
+    <hr>
+    <p>JAVA ROUTE · GRAPH THEORY PROJECT</p>
+    <p>Explore · Plan · Travel</p>
+</div>
+""", unsafe_allow_html=True)
