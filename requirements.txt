@@ -1,6 +1,8 @@
 streamlit
-matplotlib
-pandas
+networkx
 folium
 streamlit-folium
 requests
+pandas
+numpy
+matplotlib
