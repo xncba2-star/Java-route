@@ -805,130 +805,145 @@ elif menu == "Java Route Finder":
         if start_city == end_city:
             st.warning("Please select two different cities.")
         else:
-            G = build_java_graph(excluded=avoid)
+            current_dijkstra = (
+                start_city, end_city, transport, tuple(avoid)
+            )
 
-            try:
-                path = nx.dijkstra_path(G, start_city, end_city, weight="weight")
-                total_km = nx.dijkstra_path_length(
-                    G, start_city, end_city, weight="weight"
+            if st.button("Find the Route", key="find_dijkstra_route"):
+                st.session_state.dijkstra_selection = current_dijkstra
+
+            # Results only appear after the button is pressed, and are
+            # hidden again if the selections change.
+            if st.session_state.get("dijkstra_selection") != current_dijkstra:
+                st.info(
+                    "Choose your cities and press Find the Route "
+                    "to see the result."
                 )
-            except nx.NetworkXNoPath:
-                st.error(
-                    f"No path from {start_city} to {end_city} with the "
-                    "selected cities avoided. Remove a city from the "
-                    "avoid list and try again."
-                )
-                path = None
+            else:
+                G = build_java_graph(excluded=avoid)
 
-            if path:
-                speed = average_speed[transport]
-                est_minutes = total_km / speed * 60
-
-                st.markdown(
-                    f"<div class='route-box'><b>Route:</b> "
-                    f"{' → '.join(path)}</div>",
-                    unsafe_allow_html=True
-                )
-
-                m1, m2, m3, m4 = st.columns(4)
-                m1.metric("Total Distance", f"{total_km} km")
-                m2.metric("Estimated Time", format_duration(est_minutes))
-                m3.metric("Cities Passed", len(path))
-                m4.metric("Avg. Speed Used", f"{speed} km/h")
-
-                st.markdown("### Java Island Network Graph")
-                fig = draw_network(G, path)
-                st.pyplot(fig)
-                plt.close(fig)
-                st.caption(
-                    "Yellow edges and nodes show the shortest path. "
-                    "Numbers on edges are approximate road distances (km)."
-                )
-
-                st.markdown("### Step-by-Step Route")
-                steps = []
-                cumulative = 0
-                for i, (u, v) in enumerate(zip(path, path[1:]), start=1):
-                    leg = G[u][v]["weight"]
-                    cumulative += leg
-                    steps.append({
-                        "Step": i,
-                        "From": u,
-                        "To": v,
-                        "Distance (km)": leg,
-                        "Cumulative (km)": cumulative,
-                        "Est. Time": format_duration(leg / speed * 60),
-                    })
-                st.dataframe(
-                    pd.DataFrame(steps),
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-                with st.expander("How Dijkstra found this route"):
-                    st.write(
-                        "Dijkstra's algorithm starts at the origin with "
-                        "distance 0, then repeatedly visits the unvisited "
-                        "city with the smallest known distance and updates "
-                        "its neighbours. Below is the final shortest "
-                        f"distance from **{start_city}** to every city."
+                try:
+                    path = nx.dijkstra_path(G, start_city, end_city, weight="weight")
+                    total_km = nx.dijkstra_path_length(
+                        G, start_city, end_city, weight="weight"
                     )
-                    all_dist = nx.single_source_dijkstra_path_length(
-                        G, start_city, weight="weight"
+                except nx.NetworkXNoPath:
+                    st.error(
+                        f"No path from {start_city} to {end_city} with the "
+                        "selected cities avoided. Remove a city from the "
+                        "avoid list and try again."
                     )
-                    dist_table = pd.DataFrame(
-                        sorted(all_dist.items(), key=lambda x: x[1]),
-                        columns=["City", "Shortest Distance (km)"]
+                    path = None
+
+                if path:
+                    speed = average_speed[transport]
+                    est_minutes = total_km / speed * 60
+
+                    st.markdown(
+                        f"<div class='route-box'><b>Route:</b> "
+                        f"{' → '.join(path)}</div>",
+                        unsafe_allow_html=True
                     )
+
+                    m1, m2, m3, m4 = st.columns(4)
+                    m1.metric("Total Distance", f"{total_km} km")
+                    m2.metric("Estimated Time", format_duration(est_minutes))
+                    m3.metric("Cities Passed", len(path))
+                    m4.metric("Avg. Speed Used", f"{speed} km/h")
+
+                    st.markdown("### Java Island Network Graph")
+                    fig = draw_network(G, path)
+                    st.pyplot(fig)
+                    plt.close(fig)
+                    st.caption(
+                        "Yellow edges and nodes show the shortest path. "
+                        "Numbers on edges are approximate road distances (km)."
+                    )
+
+                    st.markdown("### Step-by-Step Route")
+                    steps = []
+                    cumulative = 0
+                    for i, (u, v) in enumerate(zip(path, path[1:]), start=1):
+                        leg = G[u][v]["weight"]
+                        cumulative += leg
+                        steps.append({
+                            "Step": i,
+                            "From": u,
+                            "To": v,
+                            "Distance (km)": leg,
+                            "Cumulative (km)": cumulative,
+                            "Est. Time": format_duration(leg / speed * 60),
+                        })
                     st.dataframe(
-                        dist_table,
+                        pd.DataFrame(steps),
                         use_container_width=True,
                         hide_index=True
                     )
 
-                st.markdown("### Path on the Map")
-                path_map = folium.Map(
-                    location=[-7.3, 110.0],
-                    zoom_start=7,
-                    tiles="OpenStreetMap"
-                )
-                for u, v, w in edges:
-                    if u in G and v in G:
-                        folium.PolyLine(
-                            [cities[u], cities[v]],
-                            color="#9AA5B1", weight=2, opacity=0.6,
-                            tooltip=f"{u} – {v}: {w} km"
-                        ).add_to(path_map)
-                for city in G.nodes:
-                    folium.CircleMarker(
-                        location=cities[city], radius=5,
-                        color=TEAL, fill=True, fill_color=TEAL,
-                        fill_opacity=0.8, tooltip=city
-                    ).add_to(path_map)
-                path_coords = [cities[c] for c in path]
-                folium.PolyLine(
-                    path_coords, color="#FFC300", weight=6, opacity=0.9,
-                    tooltip="Dijkstra shortest path"
-                ).add_to(path_map)
-                folium.Marker(
-                    cities[start_city], tooltip=f"Start: {start_city}",
-                    icon=folium.Icon(color="green", icon="play")
-                ).add_to(path_map)
-                folium.Marker(
-                    cities[end_city], tooltip=f"Destination: {end_city}",
-                    icon=folium.Icon(color="red", icon="flag")
-                ).add_to(path_map)
-                path_map.fit_bounds(path_coords)
-                st_folium(
-                    path_map, key="dijkstra_map",
-                    use_container_width=True, height=500
-                )
+                    with st.expander("How Dijkstra found this route"):
+                        st.write(
+                            "Dijkstra's algorithm starts at the origin with "
+                            "distance 0, then repeatedly visits the unvisited "
+                            "city with the smallest known distance and updates "
+                            "its neighbours. Below is the final shortest "
+                            f"distance from **{start_city}** to every city."
+                        )
+                        all_dist = nx.single_source_dijkstra_path_length(
+                            G, start_city, weight="weight"
+                        )
+                        dist_table = pd.DataFrame(
+                            sorted(all_dist.items(), key=lambda x: x[1]),
+                            columns=["City", "Shortest Distance (km)"]
+                        )
+                        st.dataframe(
+                            dist_table,
+                            use_container_width=True,
+                            hide_index=True
+                        )
 
-                st.caption(
-                    "Distances are approximate graph weights and time is "
-                    "estimated as distance ÷ average speed. For real road "
-                    "data, switch to the OSRM method above."
-                )
+                    st.markdown("### Path on the Map")
+                    path_map = folium.Map(
+                        location=[-7.3, 110.0],
+                        zoom_start=7,
+                        tiles="OpenStreetMap"
+                    )
+                    for u, v, w in edges:
+                        if u in G and v in G:
+                            folium.PolyLine(
+                                [cities[u], cities[v]],
+                                color="#9AA5B1", weight=2, opacity=0.6,
+                                tooltip=f"{u} – {v}: {w} km"
+                            ).add_to(path_map)
+                    for city in G.nodes:
+                        folium.CircleMarker(
+                            location=cities[city], radius=5,
+                            color=TEAL, fill=True, fill_color=TEAL,
+                            fill_opacity=0.8, tooltip=city
+                        ).add_to(path_map)
+                    path_coords = [cities[c] for c in path]
+                    folium.PolyLine(
+                        path_coords, color="#FFC300", weight=6, opacity=0.9,
+                        tooltip="Dijkstra shortest path"
+                    ).add_to(path_map)
+                    folium.Marker(
+                        cities[start_city], tooltip=f"Start: {start_city}",
+                        icon=folium.Icon(color="green", icon="play")
+                    ).add_to(path_map)
+                    folium.Marker(
+                        cities[end_city], tooltip=f"Destination: {end_city}",
+                        icon=folium.Icon(color="red", icon="flag")
+                    ).add_to(path_map)
+                    path_map.fit_bounds(path_coords)
+                    st_folium(
+                        path_map, key="dijkstra_map",
+                        use_container_width=True, height=500
+                    )
+
+                    st.caption(
+                        "Distances are approximate graph weights and time is "
+                        "estimated as distance ÷ average speed. For real road "
+                        "data, switch to the OSRM method above."
+                    )
 
     # ------------------------------------------
     # METHOD B: REAL ROAD ROUTE (OSRM)
