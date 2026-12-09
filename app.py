@@ -21,9 +21,9 @@ SUBJUDUL = "Advanced Graph Analysis Platform"
 NAMA_PROYEK = "Graph Matrix Pro"
 # foto: taruh gambar di folder "foto" di GitHub, tulis namanya di sini (boleh kosong).
 TIM = [
-    {"nama": "Nama Anggota 1", "nim": "00000000", "peran": "Ketua / Algoritma rute", "foto": "anggota1.jpg"},
-    {"nama": "Nama Anggota 2", "nim": "00000000", "peran": "Data graf dan peta", "foto": "anggota2.jpg"},
-    {"nama": "Nama Anggota 3", "nim": "00000000", "peran": "Tampilan aplikasi", "foto": "anggota3.jpg"},
+    {"nama": "Muh Fauzi Fathurrahim hubu", "nim": "021202600015", "peran": "Ketua / Algoritma rute", "foto": "anggota1.jpg"},
+    {"nama": "Jacqualin naftaly belicia", "nim": "021202600023", "peran": "Data graf dan peta", "foto": "anggota2.jpg"},
+    {"nama": "fidela magda noreen", "nim": "021202600112", "peran": "Tampilan aplikasi", "foto": "anggota3.jpg"},
 ]
 # ================================================================
 
