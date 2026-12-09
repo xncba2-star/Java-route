@@ -7,6 +7,8 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
+from itertools import islice
+
 from streamlit_folium import st_folium
 
 
@@ -859,6 +861,19 @@ elif menu == "Java Route Finder":
                     )
                     path_pairs = set(zip(path, path[1:])) | set(zip(path[1:], path))
 
+                    # Possible routes: the shortest path + up to 2 alternatives
+                    route_options = list(islice(
+                        nx.shortest_simple_paths(
+                            G, start_city, end_city, weight="weight"
+                        ), 3
+                    ))
+                    alt_pairs = set()
+                    alt_nodes = set()
+                    for option in route_options:
+                        alt_pairs |= set(zip(option, option[1:]))
+                        alt_pairs |= set(zip(option[1:], option))
+                        alt_nodes |= set(option)
+
                     def edge_label(text, bg):
                         return folium.DivIcon(
                             icon_size=(34, 16),
@@ -874,7 +889,7 @@ elif menu == "Java Route Finder":
 
                     # 1) edges that are not chosen (gray)
                     for u, v, w in edges:
-                        if u in G and v in G and (u, v) not in path_pairs:
+                        if (u, v) in alt_pairs and (u, v) not in path_pairs:
                             folium.PolyLine(
                                 [cities[u], cities[v]],
                                 color=GRAPH_EDGE, weight=2, opacity=0.9
@@ -906,7 +921,7 @@ elif menu == "Java Route Finder":
                         ).add_to(net_map)
 
                     # 3) city nodes
-                    for city in G.nodes:
+                    for city in alt_nodes:
                         on_path = city in path
                         folium.CircleMarker(
                             location=cities[city],
@@ -943,16 +958,29 @@ elif menu == "Java Route Finder":
                         icon=folium.Icon(color="red", icon="flag")
                     ).add_to(net_map)
 
-                    net_map.fit_bounds(path_coords)
+                    net_map.fit_bounds([cities[c] for c in alt_nodes])
                     st_folium(
                         net_map, key="dijkstra_map",
                         use_container_width=True, height=600
                     )
                     st.caption(
-                        "Yellow line and nodes show the shortest path. "
-                        "Dark red nodes and gray lines are cities and roads "
-                        "that are not chosen. Numbers on the lines are "
+                        "Only the possible routes are shown. The yellow line "
+                        "is the shortest path. Gray lines and dark red nodes "
+                        "are alternative routes. Numbers on the lines are "
                         "approximate road distances (km)."
+                    )
+
+                    option_rows = []
+                    for i, option in enumerate(route_options, start=1):
+                        option_rows.append({
+                            "Option": "Shortest" if i == 1 else f"Alternative {i - 1}",
+                            "Route": " → ".join(option),
+                            "Total (km)": nx.path_weight(G, option, weight="weight"),
+                        })
+                    st.dataframe(
+                        pd.DataFrame(option_rows),
+                        use_container_width=True,
+                        hide_index=True
                     )
 
                     st.markdown("### Step-by-Step Route")
