@@ -851,13 +851,95 @@ elif menu == "Java Route Finder":
                     m3.metric("Cities Passed", len(path))
                     m4.metric("Avg. Speed Used", f"{speed} km/h")
 
-                    st.markdown("### Java Island Network Graph")
-                    fig = draw_network(G, path)
-                    st.pyplot(fig)
-                    plt.close(fig)
+                    st.markdown("### Java Island Network Graph & Map")
+                    net_map = folium.Map(
+                        location=[-7.3, 110.0],
+                        zoom_start=7,
+                        tiles="CartoDB positron"
+                    )
+                    path_pairs = set(zip(path, path[1:])) | set(zip(path[1:], path))
+
+                    def edge_label(text, bg):
+                        return folium.DivIcon(
+                            icon_size=(34, 16),
+                            icon_anchor=(17, 8),
+                            html=(
+                                "<div style='font-size:11px;font-weight:700;"
+                                "color:#000;background:" + bg + ";"
+                                "border:1px solid #888;border-radius:4px;"
+                                "text-align:center;line-height:14px;'>"
+                                + str(text) + "</div>"
+                            )
+                        )
+
+                    # 1) edges that are not chosen (gray)
+                    for u, v, w in edges:
+                        if u in G and v in G and (u, v) not in path_pairs:
+                            folium.PolyLine(
+                                [cities[u], cities[v]],
+                                color=GRAPH_EDGE, weight=2, opacity=0.9
+                            ).add_to(net_map)
+                            mid = [
+                                (cities[u][0] + cities[v][0]) / 2,
+                                (cities[u][1] + cities[v][1]) / 2
+                            ]
+                            folium.Marker(
+                                mid, icon=edge_label(w, "#FFFFFF")
+                            ).add_to(net_map)
+
+                    # 2) chosen path (yellow with a dark outline)
+                    path_coords = [cities[c] for c in path]
+                    folium.PolyLine(
+                        path_coords, color="#000000", weight=9, opacity=0.8
+                    ).add_to(net_map)
+                    folium.PolyLine(
+                        path_coords, color=GRAPH_PATH, weight=6, opacity=1,
+                        tooltip="Dijkstra shortest path"
+                    ).add_to(net_map)
+                    for u, v in zip(path, path[1:]):
+                        mid = [
+                            (cities[u][0] + cities[v][0]) / 2,
+                            (cities[u][1] + cities[v][1]) / 2
+                        ]
+                        folium.Marker(
+                            mid, icon=edge_label(G[u][v]["weight"], GRAPH_PATH)
+                        ).add_to(net_map)
+
+                    # 3) city nodes
+                    for city in G.nodes:
+                        on_path = city in path
+                        folium.CircleMarker(
+                            location=cities[city],
+                            radius=9 if on_path else 7,
+                            color="black", weight=2,
+                            fill=True,
+                            fill_color=GRAPH_PATH if on_path else GRAPH_NODE,
+                            fill_opacity=1,
+                            tooltip=folium.Tooltip(
+                                city, permanent=True, direction="top",
+                                offset=(0, -6)
+                            )
+                        ).add_to(net_map)
+
+                    folium.Marker(
+                        cities[start_city], tooltip=f"Start: {start_city}",
+                        icon=folium.Icon(color="green", icon="play")
+                    ).add_to(net_map)
+                    folium.Marker(
+                        cities[end_city], tooltip=f"Destination: {end_city}",
+                        icon=folium.Icon(color="red", icon="flag")
+                    ).add_to(net_map)
+
+                    net_map.fit_bounds(path_coords)
+                    st_folium(
+                        net_map, key="dijkstra_map",
+                        use_container_width=True, height=600
+                    )
                     st.caption(
-                        "Yellow edges and nodes show the shortest path. "
-                        "Numbers on edges are approximate road distances (km)."
+                        "Yellow line and nodes show the shortest path. "
+                        "Dark red nodes and gray lines are cities and roads "
+                        "that are not chosen. Numbers on the lines are "
+                        "approximate road distances (km)."
                     )
 
                     st.markdown("### Step-by-Step Route")
@@ -900,44 +982,6 @@ elif menu == "Java Route Finder":
                             use_container_width=True,
                             hide_index=True
                         )
-
-                    st.markdown("### Path on the Map")
-                    path_map = folium.Map(
-                        location=[-7.3, 110.0],
-                        zoom_start=7,
-                        tiles="OpenStreetMap"
-                    )
-                    for u, v, w in edges:
-                        if u in G and v in G:
-                            folium.PolyLine(
-                                [cities[u], cities[v]],
-                                color="#9AA5B1", weight=2, opacity=0.6,
-                                tooltip=f"{u} – {v}: {w} km"
-                            ).add_to(path_map)
-                    for city in G.nodes:
-                        folium.CircleMarker(
-                            location=cities[city], radius=5,
-                            color=TEAL, fill=True, fill_color=TEAL,
-                            fill_opacity=0.8, tooltip=city
-                        ).add_to(path_map)
-                    path_coords = [cities[c] for c in path]
-                    folium.PolyLine(
-                        path_coords, color="#FFC300", weight=6, opacity=0.9,
-                        tooltip="Dijkstra shortest path"
-                    ).add_to(path_map)
-                    folium.Marker(
-                        cities[start_city], tooltip=f"Start: {start_city}",
-                        icon=folium.Icon(color="green", icon="play")
-                    ).add_to(path_map)
-                    folium.Marker(
-                        cities[end_city], tooltip=f"Destination: {end_city}",
-                        icon=folium.Icon(color="red", icon="flag")
-                    ).add_to(path_map)
-                    path_map.fit_bounds(path_coords)
-                    st_folium(
-                        path_map, key="dijkstra_map",
-                        use_container_width=True, height=500
-                    )
 
                     st.caption(
                         "Distances are approximate graph weights and time is "
