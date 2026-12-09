@@ -855,7 +855,7 @@ elif menu == "Java Route Finder":
                     net_map = folium.Map(
                         location=[-7.3, 110.0],
                         zoom_start=7,
-                        tiles="CartoDB positron"
+                        tiles="OpenStreetMap"
                     )
                     path_pairs = set(zip(path, path[1:])) | set(zip(path[1:], path))
 
@@ -915,9 +915,22 @@ elif menu == "Java Route Finder":
                             fill=True,
                             fill_color=GRAPH_PATH if on_path else GRAPH_NODE,
                             fill_opacity=1,
-                            tooltip=folium.Tooltip(
-                                city, permanent=True, direction="top",
-                                offset=(0, -6)
+                            tooltip=city
+                        ).add_to(net_map)
+                        folium.Marker(
+                            cities[city],
+                            icon=folium.DivIcon(
+                                icon_size=(90, 14),
+                                icon_anchor=(45, 24),
+                                html=(
+                                    "<div style='font-size:10px;"
+                                    "font-weight:800;color:#000;"
+                                    "text-align:center;"
+                                    "text-shadow:-1px -1px 0 #fff,"
+                                    "1px -1px 0 #fff,-1px 1px 0 #fff,"
+                                    "1px 1px 0 #fff;'>"
+                                    + city + "</div>"
+                                )
                             )
                         ).add_to(net_map)
 
