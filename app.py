@@ -792,7 +792,7 @@ elif menu == "Java Route Finder":
     # ------------------------------------------
     if method == "Shortest Path (Dijkstra on Graph)":
 
-        c1, c2 = st.columns(2)
+        c1, c2, c3 = st.columns(3)
         with c1:
             transport = st.selectbox(
                 "Transportation (for time estimate)",
@@ -803,12 +803,20 @@ elif menu == "Java Route Finder":
                 "Avoid cities (optional)",
                 [c for c in city_names if c not in (start_city, end_city)]
             )
+        with c3:
+            via = st.multiselect(
+                "Must pass through (optional)",
+                [
+                    c for c in city_names
+                    if c not in (start_city, end_city) and c not in avoid
+                ]
+            )
 
         if start_city == end_city:
             st.warning("Please select two different cities.")
         else:
             current_dijkstra = (
-                start_city, end_city, transport, tuple(avoid)
+                start_city, end_city, transport, tuple(avoid), tuple(via)
             )
 
             if st.button("Find the Route", key="find_dijkstra_route"):
@@ -824,11 +832,45 @@ elif menu == "Java Route Finder":
             else:
                 G = build_java_graph(excluded=avoid)
 
+                path = None
+                route_options = []
+
                 try:
-                    path = nx.dijkstra_path(G, start_city, end_city, weight="weight")
-                    total_km = nx.dijkstra_path_length(
-                        G, start_city, end_city, weight="weight"
-                    )
+                    if via:
+                        # Keep only simple routes that pass through every
+                        # required city, then take the 3 shortest ones.
+                        needed = set(via)
+                        for candidate in islice(
+                            nx.shortest_simple_paths(
+                                G, start_city, end_city, weight="weight"
+                            ), 3000
+                        ):
+                            if needed.issubset(candidate):
+                                route_options.append(candidate)
+                                if len(route_options) == 3:
+                                    break
+
+                        if route_options:
+                            path = route_options[0]
+                            total_km = nx.path_weight(G, path, weight="weight")
+                        else:
+                            st.error(
+                                "No route passes through all the required "
+                                "cities. Remove a city from the "
+                                "Must pass through list or the avoid list."
+                            )
+                    else:
+                        path = nx.dijkstra_path(
+                            G, start_city, end_city, weight="weight"
+                        )
+                        total_km = nx.dijkstra_path_length(
+                            G, start_city, end_city, weight="weight"
+                        )
+                        route_options = list(islice(
+                            nx.shortest_simple_paths(
+                                G, start_city, end_city, weight="weight"
+                            ), 3
+                        ))
                 except nx.NetworkXNoPath:
                     st.error(
                         f"No path from {start_city} to {end_city} with the "
@@ -846,6 +888,13 @@ elif menu == "Java Route Finder":
                         f"{' → '.join(path)}</div>",
                         unsafe_allow_html=True
                     )
+                    if via:
+                        st.caption(
+                            "Required stops: " + ", ".join(via)
+                            + (" | Avoided: " + ", ".join(avoid) if avoid else "")
+                        )
+                    elif avoid:
+                        st.caption("Avoided: " + ", ".join(avoid))
 
                     m1, m2, m3, m4 = st.columns(4)
                     m1.metric("Total Distance", f"{total_km} km")
@@ -862,11 +911,7 @@ elif menu == "Java Route Finder":
                     path_pairs = set(zip(path, path[1:])) | set(zip(path[1:], path))
 
                     # Possible routes: the shortest path + up to 2 alternatives
-                    route_options = list(islice(
-                        nx.shortest_simple_paths(
-                            G, start_city, end_city, weight="weight"
-                        ), 3
-                    ))
+                    # (route_options was computed above)
                     alt_pairs = set()
                     alt_nodes = set()
                     for option in route_options:
